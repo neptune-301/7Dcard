@@ -106,6 +106,17 @@ summary:hover>.fold{color:var(--red)}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:13px}
 .pair.job{grid-template-columns:minmax(0,1.52fr) minmax(0,1fr)}
 .label{font-size:.875rem;color:#57534d;display:block;line-height:1.48;font-weight:400;margin-bottom:6px}
+.label.phrase-label{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 7px}
+.phrase-color{display:inline-flex;gap:5px;align-items:center;height:1.295rem;font-size:.8125rem;white-space:nowrap}
+#phraseColor{display:block;padding:0;margin:0;cursor:pointer;width:21px;height:21px;border-radius:5px;border:1px solid #0002;overflow:hidden;background:none;appearance:none;-webkit-appearance:none}
+#phraseColor::-webkit-color-swatch-wrapper{padding:0}
+#phraseColor::-webkit-color-swatch{border:0;border-radius:4px}
+#phraseColor::-moz-color-swatch{border:0;border-radius:4px}
+#phraseHex{width:8.8ch;padding:0 3px;height:24px;text-align:center;letter-spacing:0;font:normal .8125rem/1.2 ui-monospace,Consolas,monospace;border-radius:5px}
+#phraseDrop{width:24px;height:24px;border-radius:5px}
+#phraseDrop:hover,#phraseDrop[aria-pressed=true]{background:#f3ece7;color:var(--red)}
+.frame.picking{cursor:crosshair;outline:2px solid var(--red);outline-offset:3px;touch-action:none}
+#phraseDrop svg{width:16px;height:16px}
 input:not([type=range]),textarea,select{display:block;min-width:0;width:100%;border:1px solid #dcd9d3;outline:none;box-shadow:0 1px 2px #30200f04;color:#272521;font-size:1rem;border-radius:7px;padding:7px 12px;background:white;height:41px;line-height:1.5;transition:border .15s,box-shadow .15s}
 textarea{resize:vertical;height:70px;min-height:65px;max-height:185px}
 input::placeholder,textarea::placeholder{color:#a7a39d}
@@ -341,7 +352,18 @@ dialog::backdrop{background:#201e1bc2;backdrop-filter:blur(3px)}
   <summary><span class="summary-title"><svg aria-hidden="true"><use href="#person"/></svg>기본 정보</span><svg aria-hidden="true" class="fold"><use href="#arrow"/></svg></summary>
   <div class="fields">
    <label class="span"><span class="label">캐릭터 별호</span><input id="alias" class="hanja" value="寒鏡" placeholder="寒鏡" maxlength="22"></label>
-   <label class="span"><span class="label">캐치프레이즈</span><input id="phrase" value="한경, 차가운 거울" placeholder="한경, 차가운 거울" maxlength="75"></label>
+   <div class="span">
+    <div class="label phrase-label">
+     <label for="phrase">캐치프레이즈</label>
+     <span class="phrase-color" role="group" aria-label="첫 쉼표 앞 이름 색상">
+      <label for="phraseColor">이름 색</label>
+      <input type="color" id="phraseColor" value="#969696" title="첫 쉼표 앞 이름 색상 선택">
+      <input id="phraseHex" value="#969696" maxlength="7" spellcheck="false" autocapitalize="off" aria-label="이름 색상 코드" title="색상 코드 입력 (#80BBAA)">
+      <button type="button" id="phraseDrop" aria-pressed="false" title="스포이드로 미리보기에서 색상 선택" aria-label="스포이드로 이름 색상 선택"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m13 6 3.8-3.8a3.54 3.54 0 0 1 5 5L18 11m-7-7 9 9m-7-7L3.5 15.5l-.3 3.6L2 22l2.9-1.2 3.6-.3L18 11"/></svg></button>
+     </span>
+    </div>
+    <input id="phrase" value="한경, 차가운 거울" placeholder="한경, 차가운 거울" maxlength="75">
+   </div>
    <div class="pair job span">
     <label><span class="label">직책</span><input id="job" value="상급요원 · 7년차" placeholder="상급요원 · 7년차" maxlength="44"></label>
     <label><span class="label">무장</span><input id="weapon" value="부채" placeholder="부채" maxlength="30"></label>
@@ -412,6 +434,7 @@ const dotted=s=>s.split(/\s*[,，·ㆍ]\s*/u).map(p=>p.trim()).filter(Boolean).j
 function getFields(){
   return {alias:val('alias'),phrase:val('phrase'),job:dotted(val('job')).replace(/^(.+?)(?:\s+)(\d+\s*년\s*차)$/u,(s,a,b)=>a.endsWith('·')?s:a+' · '+b),
     weapon:val('weapon'),line:[val('line'),val('guardian')].filter(Boolean).join(' · '),bio:dotted(val('bio')),
+    phraseColor:$('phraseColor').value,
     name:val('name'),nameH:val('nameH'),power:val('power'),powerH:val('powerH'),desc:val('desc')};
 }
 
@@ -522,10 +545,10 @@ function draw(c,text,x,y,em,maxWidth,opt={}){
   c.translate(start-run.l*sx,y+(run.t-run.b)*sy/2);
   c.scale(sx,sy);
   c.lineJoin='round';c.lineWidth=(opt.weight||0)*160;
-  let gray=opt.comma&&/[,，]/u.test(text);
+  let beforeComma=opt.prefixColor&&/[,，]/u.test(text);
   for(const g of run.list){
-    if(gray&&/[,，]/u.test(g.ch))gray=false;
-    c.fillStyle=gray?'#969696':(opt.color||'#030302');
+    if(beforeComma&&/[,，]/u.test(g.ch))beforeComma=false;
+    c.fillStyle=beforeComma?opt.prefixColor:(opt.color||'#030302');
     if(opt.weight){c.strokeStyle=c.fillStyle;c.strokeText(g.ch,g.x,0)}
     c.fillText(g.ch,g.x,0);
   }
@@ -555,7 +578,7 @@ function render(c,k,f,portrait=state){
   c.font=font;c.textAlign='left';c.textBaseline='alphabetic';c.direction='ltr';
   const n=split(f.alias).length;
   draw(c,f.alias,235,171,139,n===2?252:366,{track:-.017,weight:.016,cap:132});
-  draw(c,f.phrase,256,282,49,361,{track:-.051,comma:true,weight:.004,squish:.952,cap:49});
+  draw(c,f.phrase,256,282,49,361,{track:-.051,prefixColor:f.phraseColor,weight:.004,squish:.952,cap:49});
   const light={color:'#fff',track:-.045,squish:.944};
   const weaponW=f.weapon?Math.min(f.job?175:453,layout(c,f.weapon,-.045).w*41/160):0;
   draw(c,f.job,232,388,41,500-weaponW-(weaponW?28:0),light);
@@ -597,6 +620,54 @@ function invalidate(){if(!paintFrame)paintFrame=requestAnimationFrame(paint)}
 editor.addEventListener('submit',e=>e.preventDefault());
 editor.addEventListener('input',invalidate);
 editor.addEventListener('change',invalidate);
+const nameColor=$('phraseColor'),nameHex=$('phraseHex'),dropper=$('phraseDrop');
+function syncNameColor(value){
+  nameColor.value=value;
+  nameHex.value=nameColor.value.toUpperCase();
+  invalidate();
+}
+nameColor.oninput=nameColor.onchange=()=>syncNameColor(nameColor.value);
+function editNameColor(commit){
+  let hex=nameHex.value.trim().replace(/^#/,'');
+  if(commit&&/^[a-f\d]{3}$/i.test(hex))hex=hex.split('').map(ch=>ch+ch).join('');
+  if(/^[a-f\d]{6}$/i.test(hex))nameColor.value='#'+hex;
+  if(commit)syncNameColor(nameColor.value);
+}
+nameHex.oninput=()=>editNameColor(false);
+nameHex.onblur=()=>editNameColor(true);
+nameHex.onfocus=()=>nameHex.select();
+nameHex.onkeydown=e=>{
+  if(e.key==='Enter'){e.preventDefault();nameHex.blur()}
+};
+// Sample the preview itself so touch devices can use the same eyedropper.
+function pickMode(on){
+  dropper.setAttribute('aria-pressed',String(on));
+  $('frame').classList.toggle('picking',on);
+  if(on){
+    const rect=card.getBoundingClientRect();
+    if(rect.top<60||rect.bottom>innerHeight)card.scrollIntoView({block:'center'});
+    tell('미리보기에서 원하는 색을 찍어 주세요.');
+  }else $('toast').classList.remove('show');
+}
+const isPicking=()=>dropper.getAttribute('aria-pressed')==='true';
+dropper.onclick=()=>{if(loaded)pickMode(!isPicking())};
+document.addEventListener('keydown',e=>{
+  if(!isPicking())return;
+  if(e.key==='Escape'||e.key==='Tab')pickMode(false);
+});
+document.addEventListener('pointerdown',e=>{
+  if(!isPicking()||dropper.contains(e.target))return;
+  if(e.target!==card){pickMode(false);return}
+  if(e.button!==0)return;
+  e.preventDefault();e.stopPropagation();
+  const rect=card.getBoundingClientRect();
+  const x=maxmin(Math.floor((e.clientX-rect.left)*card.width/rect.width),0,card.width-1);
+  const y=maxmin(Math.floor((e.clientY-rect.top)*card.height/rect.height),0,card.height-1);
+  const [r,g,b,a]=ctx.getImageData(x,y,1,1).data;
+  if(!a){tell('투명한 부분은 제외하고 색을 찍어 주세요.');return}
+  syncNameColor('#'+[r,g,b].map(v=>v.toString(16).padStart(2,'0')).join(''));
+  pickMode(false);
+},true);
 function syncUI(){
   const uploaded=state.kind==='upload',demo=state.kind==='sample';
   $('thumbnail').hidden=state.kind==='none';$('noImg').toggleAttribute('hidden',state.kind!=='none');
@@ -749,7 +820,7 @@ $('zoomDialog').onclose=()=>{$('large').width=1;$('large').height=1};
 $('startOver').onclick=()=>$('resetDialog').showModal();
 function reset(demo){
   editor.reset();
-  if(!demo)editor.querySelectorAll('input:not([type=file]):not([type=range]),textarea,select').forEach(field=>field.value='');
+  if(!demo)editor.querySelectorAll('input:not([type=file]):not([type=range]):not(#phraseColor):not(#phraseHex),textarea,select').forEach(field=>field.value='');
   removeImage(demo?'sample':'none');
   for(const d of editor.querySelectorAll('details'))d.open=true;
   editor.scrollTop=0;$('resetDialog').close();window.scrollTo(0,0);
